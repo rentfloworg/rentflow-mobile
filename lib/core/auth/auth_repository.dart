@@ -16,11 +16,9 @@ enum OtpChannel {
 
 /// Gateway auth flows: OTP, refresh and logout.
 class AuthRepository {
-  AuthRepository({
-    required Dio dio,
-    required TokenStore tokenStore,
-  })  : _dio = dio,
-        _tokenStore = tokenStore;
+  AuthRepository({required Dio dio, required TokenStore tokenStore})
+    : _dio = dio,
+      _tokenStore = tokenStore;
 
   final Dio _dio;
   final TokenStore _tokenStore;
@@ -42,11 +40,7 @@ class AuthRepository {
   }) async {
     final response = await _dio.post<dynamic>(
       '/auth/otp/verify',
-      data: {
-        'identifier': identifier,
-        'code': code,
-        'type': channel.wireValue,
-      },
+      data: {'identifier': identifier, 'code': code, 'type': channel.wireValue},
     );
     return _saveTokensFrom(response.data);
   }
@@ -64,9 +58,19 @@ class AuthRepository {
   }
 
   /// Best-effort server logout, then local token wipe.
+  ///
+  /// The refresh token names the session to end: the interceptor adds no
+  /// access token to auth paths, so without it the server ends nothing.
   Future<void> logout() async {
     try {
-      await _dio.post<dynamic>('/auth/logout');
+      final refreshToken = await _tokenStore.readRefreshToken();
+      await _dio.post<dynamic>(
+        '/auth/logout',
+        data: {
+          if (refreshToken != null && refreshToken.isNotEmpty)
+            'refresh_token': refreshToken,
+        },
+      );
     } catch (_) {
       // Local logout must succeed even when the server call fails.
     }
